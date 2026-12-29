@@ -48,9 +48,12 @@ export function patternToDxf(pattern) {
 export function swatchesToSvg(variants, options = {}) {
   const unit = options.unit || 'mm';
   const valid = variants.filter((item) => item.pattern && !item.pattern.errors?.length);
-  const gap = 8;
-  const labelHeight = 7;
-  const outer = 3;
+  // One viewBox unit corresponds to one unit of the supplied geometry.
+  const mm = unit === 'in' ? 1 / 25.4 : 1;
+  const gap = 8 * mm;
+  const labelHeight = 7 * mm;
+  const outer = 3 * mm;
+  const strokeWidth = Number((0.1 * mm).toFixed(6));
   const maxHeight = valid.reduce((max, item) => Math.max(max, item.pattern.height), 0);
   let cursorX = outer;
   const chunks = [];
@@ -60,16 +63,17 @@ export function swatchesToSvg(variants, options = {}) {
     const x = cursorX;
     const y = outer + labelHeight;
     chunks.push(`  <g transform="translate(${number(x)} ${number(y)})">`);
-    chunks.push('    <g class="cut" fill="none" stroke="#ff0000" stroke-width="0.1" vector-effect="non-scaling-stroke">');
+    chunks.push(`    <g class="cut" fill="none" stroke="#ff0000" stroke-width="${strokeWidth}" vector-effect="non-scaling-stroke">`);
     chunks.push(`      <rect x="0" y="0" width="${number(width)}" height="${number(item.pattern.height)}" />`);
     for (const path of item.pattern.paths) chunks.push(`      ${polylineMarkup(path)}`);
     chunks.push('    </g>');
-    chunks.push(`    <text class="engrave" x="0" y="-2" font-family="Arial, sans-serif" font-size="4" fill="#000000">${escapeXml(item.label)} · ${escapeXml(item.spacing)} ${escapeXml(unit)}</text>`);
+    const spacing = unit === 'in' && typeof item.spacing === 'number' ? number(item.spacing) : item.spacing;
+    chunks.push(`    <text class="engrave" x="0" y="${number(-2 * mm)}" font-family="Arial, sans-serif" font-size="${number(4 * mm)}" fill="#000000">${escapeXml(item.label)} · ${escapeXml(spacing)} ${escapeXml(unit)}</text>`);
     chunks.push('  </g>');
     cursorX += width + gap;
   }
 
-  const totalWidth = Math.max(cursorX - gap + outer, 20);
+  const totalWidth = Math.max(cursorX - gap + outer, 20 * mm);
   const totalHeight = maxHeight + labelHeight + outer * 2;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${number(totalWidth)}${escapeXml(unit)}" height="${number(totalHeight)}${escapeXml(unit)}" viewBox="0 0 ${number(totalWidth)} ${number(totalHeight)}">

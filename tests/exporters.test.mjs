@@ -36,3 +36,27 @@ test('swatchesToSvg exports labels for each variant', () => {
   assert.match(svg, />A · 3 mm</);
   assert.match(svg, />B · 4 mm</);
 });
+
+test('inch swatches use physical gaps, margins, engraving and cut strokes', () => {
+  const pattern = { width: 1, height: 2, paths: [] };
+  const svg = swatchesToSvg([
+    { label: 'A', spacing: 2.5 / 25.4, pattern },
+    { label: 'B', spacing: 3 / 25.4, pattern },
+  ], { unit: 'in' });
+  const near = (inches, mm) => assert.ok(Math.abs(Number(inches) * 25.4 - mm) < 0.002);
+  const [, width, height] = svg.match(/width="([\d.]+)in" height="([\d.]+)in"/);
+  near(width, 2 * 25.4 + 8 + 6);
+  near(height, 2 * 25.4 + 7 + 6);
+  assert.ok(svg.includes(`viewBox="0 0 ${width} ${height}"`));
+  const offsets = [...svg.matchAll(/translate\(([\d.]+) ([\d.]+)\)/g)];
+  near(offsets[0][1], 3);
+  near(offsets[0][2], 10);
+  near(offsets[1][1], 3 + 25.4 + 8);
+  near(svg.match(/stroke-width="([\d.]+)"/)[1], 0.1);
+  near(svg.match(/font-size="([\d.]+)"/)[1], 4);
+  near(svg.match(/<text[^>]+ y="(-[\d.]+)"/)[1], -2);
+  assert.match(svg, />A · 0\.0984 in</);
+  assert.match(svg, />B · 0\.1181 in</);
+  const empty = swatchesToSvg([], { unit: 'in' });
+  near(empty.match(/width="([\d.]+)in"/)[1], 20);
+});

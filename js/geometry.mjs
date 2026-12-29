@@ -221,16 +221,48 @@ export function generatePattern(settings) {
   };
 }
 
+function mapSwatchLengths(values, convert) {
+  const result = { ...values };
+  for (const key of ['width', 'height', 'cutLength', 'bridge', 'spacing', 'kerf', 'margin']) {
+    if (key in values) result[key] = convert(values[key]);
+  }
+  return result;
+}
+
+function swatchMillimeters(inches) {
+  const mm = inches * 25.4;
+  // Recover a two-decimal mm input only if it reproduces the form's four-decimal
+  // inch value. Otherwise rounding can drop an entire last row or column.
+  const rounded = Number(mm.toFixed(2));
+  return Number((rounded / 25.4).toFixed(4)) === inches ? rounded : mm;
+}
+
+function swatchInches(mm) {
+  return mm / 25.4;
+}
+
 export function generateSwatchVariants(settings) {
-  const baseSpacing = finiteNumber(settings.spacing);
+  const inInches = settings.unit === 'in';
+  const mm = inInches ? mapSwatchLengths(normalizeSettings(settings), swatchMillimeters) : settings;
+  const baseSpacing = finiteNumber(mm.spacing);
   if (!Number.isFinite(baseSpacing)) return [];
   const offsets = [-1.5, -1, -0.5, 0, 0.5, 1];
   return offsets.map((offset, index) => {
     const spacing = Number(Math.max(0.5, baseSpacing + offset).toFixed(2));
-    const pattern = generatePattern({ ...settings, spacing });
+    // Generate in mm so pitch, minimum cut lengths and point rounding agree.
+    let pattern = generatePattern({ ...mm, spacing });
+    if (inInches) {
+      pattern = mapSwatchLengths(pattern, swatchInches);
+      for (const path of pattern.paths) {
+        for (const p of path.points) {
+          p.x = swatchInches(p.x);
+          p.y = swatchInches(p.y);
+        }
+      }
+    }
     return {
       label: String.fromCharCode(65 + index),
-      spacing,
+      spacing: inInches ? swatchInches(spacing) : spacing,
       pattern,
     };
   });
